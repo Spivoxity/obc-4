@@ -40,7 +40,7 @@ all:: regress bigtest edtest
 clean:
 	rm -f *.[kixco] *.k0 a.* code code.0 out out.0 fib newprims.c \
 		obprof.out planner primtab.c prims.c primtest editor \
-		msgs prim Plan.* *.out data
+		msgs prim Plan.* data
 
 quiteclean: clean
 	rm -f regress bigtest edtest
