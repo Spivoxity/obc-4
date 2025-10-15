@@ -1,0 +1,323 @@
+#
+# @configure_input@
+#
+# root/Makefile.in
+# 
+# This file is part of the Oxford Oberon-2 compiler
+# Copyright (c) 2006--2016 J. M. Spivey
+# All rights reserved
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice,
+#    this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+#    this list of conditions and the following disclaimer in the documentation
+#    and/or other materials provided with the distribution.
+# 3. The name of the author may not be used to endorse or promote products
+#    derived from this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
+# IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+# OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+# IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+# SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS;
+# OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+# ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#
+
+# Configuration stuff
+prefix = @prefix@
+exec_prefix = @exec_prefix@
+srcdir = @srcdir@
+top_srcdir = @top_srcdir@
+datarootdir = @datarootdir@
+bindir = @bindir@
+libdir = @libdir@
+mandir = @mandir@
+export AUTOCONF = @AUTOCONF@
+export AUTOHEADER = @AUTOHEADER@
+CC = @CC@
+CFLAGS = @CFLAGS@
+LDFLAGS = @LDFLAGS@
+RTFLAGS = @RTFLAGS@
+INSTALL = @INSTALL@
+INSTALL_PROG = @INSTALL_PROGRAM@
+INSTALL_DATA = @INSTALL_DATA@
+RESDIR = $(top_srcdir)/resources
+RESOURCES = @RESOURCES@
+@SET_MAKE@
+SHELL = /bin/sh
+VPATH = @srcdir@
+VERSION = @PACKAGE_VERSION@
+DEBUG = @DEBUG@
+ALLMODS = @ALLMODS@
+SHLMODS = @SHLMODS@
+CHECKMODS = @CHECKMODS@
+DYNLINK = @DYNLINK@
+DLEXT = @DLEXT@
+DLFLAGS = @DLFLAGS@
+LIBS = @LIBS@
+MATHLIB = @MATHLIB@
+ABS_SRCDIR = @ABS_SRCDIR@
+ABS_BINDIR = @ABS_BINDIR@
+# end of Configuration stuff
+
+all : revid subdirs build sanity
+
+PREDIRS = mllib yacc
+SUBDIRS = compiler runtime lib
+EXTRADIRS = test
+BUILD = $(ALL_INTERPS) obprof obc obb oblist
+DEBUILD = obc0 obb0 obtrace
+PRIMS = lib/primtab.o lib/oblib.a
+
+ifndef DYNLINK
+  EXTRA_LIBS = $(XLIB)
+endif
+
+ALL_INTERPS = obx
+
+INTERP = obx
+
+subdirs : $(SUBDIRS)
+build : $(BUILD)
+
+ifdef DEBUG
+  build : $(DEBUILD)
+endif
+
+.PHONY: subdirs build $(PREDIRS) $(SUBDIRS) 
+
+compiler/obc1: compiler; $(SKIP)
+
+runtime/obx.a runtime/obx-j.a runtime/obx-jd.a runtime/obx-t.a \
+runtime/obx-p.a runtime/obx-d.a runtime/oblink: runtime; $(SKIP)
+
+$(PRIMS) lib/Files.k: lib; $(SKIP)
+
+yacc compiler: mllib
+compiler: yacc
+lib: compiler
+$(PREDIRS) $(SUBDIRS): revid config.h
+
+$(PREDIRS) $(SUBDIRS) :
+	$(MAKE) -C $@ all
+
+ALL_LIBS = $(EXTRA_LIBS) $(LIBS) $(MATHLIB) $(GC_LIB)
+
+LINK = $(CC) $(LDFLAGS) $(RTFLAGS) -o $@ $^ $(ALL_LIBS) $(DLFLAGS)
+
+obx : runtime/obx.a $(PRIMS);		$(LINK)
+obtrace : runtime/obx-t.a $(PRIMS);	$(LINK)
+obprof : runtime/obx-p.a $(PRIMS);	$(LINK)
+obxdeb : runtime/obx-d.a $(PRIMS);	$(LINK)
+
+oblist : ObList.k runtime/oblink lib/Files.k
+	runtime/oblink -i $(libdir)/obc/$(INTERP) -L lib -R $(libdir)/obc \
+		ObList.k -o $@
+	chmod +x $@
+
+ObList.k : ObList.m compiler/obc1 lib/Files.k
+	compiler/obc1 -I lib $< >$@
+
+sanity : subdirs build force
+	compiler/obc1 -x -g -pl -I lib $(srcdir)/Fac.m >Fac.k
+	runtime/oblink -g -pl -L lib Fac.k -o Fac.x
+	for i in $(ALL_INTERPS); do ./$$i ./Fac.x 20; done
+	@echo "The factorial of 20 is 2432902008176640000"
+
+test: force
+	$(MAKE) -C test all
+	cd test; ./regress && ./bigtest
+	@echo "*** Passed"
+
+test0: force
+	$(MAKE) -C test all
+	cd test; ./regress -nojit
+
+test1: force
+	$(MAKE) -C test all
+	cd test; ./regress -noopt -nocode
+
+promote: force
+	$(MAKE) -C test all
+	cd test; ./regress -promote
+	cd test; ./bigtest; cp Plan.out Planner.out; \
+		cp Plan.code Planner.code; cp Plan.pro Planner.pro; \
+		cp Plan.dmp Planner.dmp
+
+# Installation stuff:
+# This supports two kinds of installation:
+# (1) building from source, followed by 'make install'
+# (2) a binary distribution that comes with its own 'configure' script
+
+# Installed in {prefix}/bin:
+BIN = obc obb oblist obprof 
+
+# Executables installed in {prefix}/lib
+LIBX = compiler/obc1 compiler/obb1 runtime/oblink obx
+
+# Library source
+LIBSRC = $(ALLMODS:%=$(srcdir)/lib/%.m)
+
+# Other files installed in {prefix}/lib
+LIB = lib/lscript lib/lscript-b $(srcdir)/lib/Builtin.m lib/_Builtin.k \
+	$(ALLMODS:%=lib/%.k) $(CHECKMODS:%=lib/%-b.k) \
+	runtime/obx.a runtime/obx-p.a lib/oblib.a $(srcdir)/runtime/primtab.h \
+	$(srcdir)/runtime/obx.h $(srcdir)/runtime/obcommon.h config.h
+
+# Manual pages
+MAN = obb.1 obc.1 oblist.1 obprof.1
+
+# Installation directories
+DIRS = $(bindir) $(mandir)/man1 $(libdir)/obc
+
+# Inputs for bindist config process
+SCRIPTS = obc.in obb.in
+ETC = ObList.k
+
+# Misc bindist files
+INST = $(srcdir)/README $(srcdir)/THANKS $(srcdir)/Fac.m
+
+ifdef DYNLINK
+  LIB += $(SHLMODS:%=lib/%$(DLEXT))
+endif
+
+# We install the library source before the object files, so that the
+# datestamps have the right relationship.  It matters because obb checks.
+
+# Install after building
+install:: force
+	for d in $(DIRS); do $(INSTALL) -d $$d; done
+	for f in $(BIN); do $(INSTALL_PROG) $$f $(bindir); done
+	for f in $(LIBSRC); do $(INSTALL_DATA) $$f $(libdir)/obc; done
+	for f in $(LIB); do $(INSTALL_DATA) $$f $(libdir)/obc; done
+	for f in $(LIBX); do $(INSTALL_PROG) $$f $(libdir)/obc; done
+	for f in $(RES); do $(INSTALL_DATA) $$f $(libdir)/obc/resources; done
+	for f in $(MAN); do \
+		$(INSTALL_DATA) $(top_srcdir)/man/$$f $(mandir)/man1; done
+
+
+uninstall: force
+	rm -rf $(patsubst %,$(bindir)/%,$(notdir $(BIN))) $(libdir)/obc \
+		$(patsubst %,$(mandir)/man1/%,$(MAN))
+
+
+# Binary distribution
+BINDIST = bindist
+
+bindist: force
+	@rm -rf $(BINDIST)
+	for d in bin libexec lib libsrc etc man resources; do \
+		$(INSTALL) -d $(BINDIST)/$$d; done
+	$(AUTOCONF) $(srcdir)/scripts/bindist.conf.in \
+		| sed -e 's/--VERSION--/$(VERSION)/' \
+			-e 's/--ENABLE_JIT--/$(ENABLE_JIT)/' \
+			>$(BINDIST)/configure
+	chmod 755 $(BINDIST)/configure
+	$(INSTALL_DATA) $(srcdir)/scripts/bindist.make.in \
+						$(BINDIST)/Makefile.in
+	$(INSTALL_PROG) $(srcdir)/scripts/install-sh \
+		$(srcdir)/scripts/config.sub \
+		$(srcdir)/scripts/config.guess $(BINDIST)
+	$(INSTALL_PROG) obprof $(BINDIST)/bin
+	for f in $(LIBSRC); do $(INSTALL_DATA) $$f $(BINDIST)/libsrc; done
+	for f in $(LIB); do $(INSTALL_DATA) $$f $(BINDIST)/lib; done
+	for f in $(LIBX); do $(INSTALL_PROG) $$f $(BINDIST)/libexec; done
+	for f in $(RES); do $(INSTALL_DATA) $$f $(BINDIST)/resources; done
+	for f in $(MAN); do $(INSTALL_DATA) man/$$f $(BINDIST)/man; done
+	for f in $(SCRIPTS); do \
+		$(SETREVID) $(srcdir)/scripts/$$f >$(BINDIST)/etc/$$f; \
+		chmod 644 $(BINDIST)/etc/$$f; done
+	for f in $(ETC); do $(INSTALL_DATA) $$f $(BINDIST)/etc; done	
+	for f in $(INST); do $(INSTALL_DATA) $$f $(BINDIST); done
+
+# Cleanup: 
+#   clean removes object files, but not the configuration
+#   quiteclean also removes generated files and cleans the predirs
+#   distclean also config info and files that are not distributed
+#   realclean removes all but original source
+
+CONFIG = Makefile config.h stamp-h config.status config.cache
+
+.PHONY: clean distclean quiteclean cleanhere distcleanhere quitecleanhere 
+
+cleanhere: force
+	rm -f a.out fac tartan *.[kio] Fac.[cx] FacPrims.c config.log \
+	    $(patsubst %,%$(EXEEXT),obx obxdeb obprof obtrace oblist obxj obxjd)
+	rm -rf $(BINDIST) $(BINDIST).tgz build-stamp
+	rm -rf debian/files debian/obc.substvars debian/obc
+
+quitecleanhere: cleanhere
+	rm -f obc obb obdb obc0 obb0 obdb0 config0 revid dump
+
+distcleanhere: quitecleanhere
+	rm -f $(CONFIG)
+
+realcleanhere: distcleanhere
+	rm -f configure config.h.in stamp-h.in
+
+clean:
+	for d in $(SUBDIRS) $(EXTRADIRS); do $(MAKE) -C $$d $@; done
+	$(MAKE) $@here
+
+quiteclean distclean realclean: 
+	for d in $(PREDIRS) $(SUBDIRS) $(EXTRADIRS); do $(MAKE) -C $$d $@; done
+	$(MAKE) $@here
+
+force:
+
+.DELETE_ON_ERROR:
+
+# Automatic reconfiguration
+
+$(srcdir)/configure: configure.ac aclocal.m4
+	cd $(srcdir) && $(AUTOCONF)
+
+config.status: configure
+	./config.status --recheck
+
+$(srcdir)/config.h.in: stamp-h.in
+$(srcdir)/stamp-h.in: configure.ac aclocal.m4
+	cd $(srcdir) && $(AUTOHEADER)
+	echo timestamp >$(srcdir)/stamp-h.in
+
+config.h: stamp-h
+stamp-h: config.h.in config.status
+	CONFIG_FILES= CONFIG_HEADERS=config.h ./config.status
+	echo timestamp >stamp-h
+
+REVID := $(shell \
+    (if [ -d .hg ] || [ -d ../.hg ]; \
+	then echo hg-`hg id --config 'ui.report_untrusted=False' -i`; \
+	elif [ -d .git ] || [ -d ../.git ]; \
+		then echo git-`git rev-parse HEAD`; \
+	else echo unknown; fi) \
+		| sed 's/\(.*-............\)[0-9a-f]*/\1/' 2>/dev/null)
+
+revid: force
+	echo $(REVID) | cmp -s $@ - || echo $(REVID) >$@
+
+SETREVID = sed -e '/REVID=.*/s//REVID=$(REVID)/'
+
+Makefile: Makefile.in config.status
+	./config.status Makefile
+
+obc obb obdb config0: %: scripts/%.in config.status revid
+	$(SETREVID) $< | ./config.status --file=$@:-
+	chmod +x $@
+
+dump: %: scripts/%.in
+	./config.status --file=$@:$<
+	chmod +x $@
+
+%0 : scripts/%.in config0
+	sed -e 's:\@configure_input\@:Generated automagically from $(<F):' \
+	    -e "/# Config/r config0" \
+	    -e "/# Config/,/# End of config/d" $< >$@
+	chmod +x $@

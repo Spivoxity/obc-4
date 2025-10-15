@@ -1,0 +1,51 @@
+browser.cmo   : config.cmo dict.cmi eval.cmi revid.cmo symfile.cmi \
+		symtab.cmi ../mllib/print.cmi ../mllib/util.cmi
+check.cmo     : check.cmi config.cmo dict.cmi error.cmi eval.cmi expr.cmi \
+		gcmap.cmi inicheck.cmi mach.cmi symfile.cmi symtab.cmi \
+		../mllib/growvect.cmi ../mllib/print.cmi
+check.cmi     : tree.cmi
+dict.cmo      : config.cmo dict.cmi
+dict.cmi      : error.cmi eval.cmi gcmap.cmi mach.cmi symtab.cmi \
+		../mllib/print.cmi
+error.cmo     : config.cmo error.cmi ../mllib/growvect.cmi ../mllib/util.cmi
+error.cmi     : ../mllib/print.cmi
+eval.cmo      : eval.cmi
+eval.cmi      : symtab.cmi ../mllib/print.cmi
+expr.cmo      : config.cmo expr.cmi gcmap.cmi mach.cmi
+expr.cmi      : dict.cmi error.cmi eval.cmi symtab.cmi tree.cmi \
+		../mllib/print.cmi
+gcmap.cmo     : eval.cmi gcmap.cmi ../mllib/print.cmi ../mllib/util.cmi
+gcmap.cmi     : symtab.cmi
+icode.cmo     : config.cmo error.cmi icode.cmi
+icode.cmi     : eval.cmi symtab.cmi ../mllib/print.cmi
+igen.cmo      : config.cmo dict.cmi error.cmi eval.cmi gcmap.cmi icode.cmi \
+		igen.cmi mach.cmi peepopt.cmi stack.cmi switch.cmi \
+		symtab.cmi ../mllib/print.cmi ../mllib/util.cmi
+igen.cmi      : tree.cmi
+inicheck.cmo  : dict.cmi error.cmi inicheck.cmi symtab.cmi \
+		../mllib/print.cmi
+inicheck.cmi  : tree.cmi
+lexer.cmo     : config.cmo error.cmi eval.cmi parser.cmi symtab.cmi \
+		../mllib/util.cmi
+mach.cmo      : dict.cmi mach.cmi
+mach.cmi      : eval.cmi
+main.cmo      : check.cmi config.cmo error.cmi igen.cmi lexer.cmo parser.cmi \
+		revid.cmo symfile.cmi symtab.cmi tree.cmi ../mllib/print.cmi
+peepopt.cmo   : config.cmo error.cmi eval.cmi peepopt.cmi symtab.cmi \
+		../mllib/print.cmi ../mllib/util.cmi
+peepopt.cmi   : icode.cmi
+stack.cmo     : config.cmo dict.cmi stack.cmi symtab.cmi ../mllib/util.cmi
+stack.cmi     : gcmap.cmi icode.cmi ../mllib/print.cmi
+switch.cmo    : dict.cmi mach.cmi switch.cmi ../mllib/util.cmi
+switch.cmi    : eval.cmi icode.cmi symtab.cmi
+symfile.cmo   : config.cmo error.cmi eval.cmi mach.cmi symfile.cmi \
+		symlex.cmo symparse.cmi tree.cmi ../mllib/print.cmi \
+		../mllib/util.cmi
+symfile.cmi   : dict.cmi symtab.cmi
+symlex.cmo    : dict.cmi symparse.cmi symtab.cmi ../mllib/print.cmi \
+		../mllib/util.cmi
+symtab.cmo    : config.cmo symtab.cmi ../mllib/growvect.cmi \
+		../mllib/util.cmi
+symtab.cmi    : ../mllib/print.cmi
+tree.cmo      : tree.cmi
+tree.cmi      : dict.cmi error.cmi eval.cmi symtab.cmi ../mllib/print.cmi

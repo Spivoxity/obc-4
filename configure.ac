@@ -1,0 +1,208 @@
+#
+# configure.in
+# 
+# This file is part of the Oxford Oberon-2 compiler
+# Copyright (c) 2006--2016 J. M. Spivey
+# All rights reserved
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met: 
+#
+# 1. Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above
+#    copyright notice, this list of conditions and the following
+#    disclaimer in the documentation and/or other materials provided
+#    with the distribution. 
+# 3. The name of the author may not be used to endorse or promote products
+#    derived from this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
+# OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+# GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+# NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+# SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#
+
+# Process this file with autoconf to produce a configure script.
+
+AC_INIT([obc],[3.4alpha],[mike.spivey@oriel.ox.ac.uk or http://github.com/Spivoxity/obc-4/issues])
+AC_PREREQ([2.69])
+AC_CONFIG_SRCDIR(compiler/tree.mli)
+AC_CONFIG_AUX_DIR(scripts)
+AC_CONFIG_FILES(Makefile compiler/Makefile runtime/Makefile lib/Makefile \
+	test/Makefile mllib/Makefile yacc/Makefile)
+AC_CONFIG_FILES(compiler/config.ml)
+AC_CONFIG_FILES(test/regress, chmod +x test/regress)
+AC_CONFIG_FILES(test/bigtest, chmod +x test/bigtest)
+AC_CONFIG_FILES(test/edtest, chmod +x test/edtest)
+AC_CONFIG_HEADERS(config.h)
+
+: ${AUTOCONF=autoconf} ${AUTOHEADER=autoheader}
+AC_SUBST(AUTOCONF)
+AC_SUBST(AUTOHEADER)
+AC_SUBST(DEPEND, 1)
+
+# Version info
+MAGIC=OBCX
+AC_DEFINE_UNQUOTED(MAGIC, "$MAGIC", [Magic number for trailer])
+SIG=[`echo $PACKAGE_VERSION | sed -e 's/alpha/.90/' \
+        -e 's/beta\([1-9]\)/.9\1/' -e 's/[0-9]*/0&/g' \
+	-e 's/0\([0-9][0-9]\)/\1/' -e 's/\.//g' -e 's/^/0x00/'`]
+AC_DEFINE_UNQUOTED(SIG, $SIG, [Version signature for symbol tables])
+AC_SUBST(SIG)
+DOS_VERSION=`echo $PACKAGE_VERSION | sed 's/\./-/g'`
+
+ABS_SRCDIR=`cd $srcdir; pwd`
+ABS_BINDIR=`pwd`
+AC_SUBST(ABS_SRCDIR)
+AC_SUBST(ABS_BINDIR)
+
+# Host dependent setup
+AC_CANONICAL_HOST
+
+LD=ld
+AC_SUBST(LD)
+
+AC_DEFINE(LINUX, 1, [Define for Linux])
+
+DIRSEP="/"
+AC_DEFINE_UNQUOTED(DIRSEP, "$DIRSEP", [Directory separator in file names])
+
+case $host in
+  i686-*|x86_64-*)
+    AC_DEFINE(UNALIGNED_MEM, 1, [Define if unaligned loads and stores work])
+esac
+
+
+# Checks for programs
+AC_PROG_CC
+AC_PROG_INSTALL
+AC_PROG_MAKE_SET
+AC_PROG_RANLIB
+
+AC_CHECK_PROGS(OCAMLC, ocamlc)
+test -z "$OCAMLC" && AC_MSG_FAILURE(ocamlc not found)
+
+AC_CHECK_PROGS(OCAMLLEX, ocamllex)
+test -z "$OCAMLLEX" && AC_MSG_FAILURE(ocamllex not found)
+
+AC_CHECK_PROGS(TCLSH, tclsh)
+test -z "$TCLSH" && AC_MSG_FAILURE(tclsh not found)
+
+AC_CHECK_PROGS(DIFF, gdiff diff)
+test -z "$DIFF" && AC_MSG_FAILURE(diff not found)
+
+# Disable fancy alias analysis if compiling with gcc
+: ${RTFLAGS='${CFLAGS}'}
+if test "$GCC" == yes; then
+    RTFLAGS="$RTFLAGS -fno-strict-aliasing"
+fi
+AC_SUBST(RTFLAGS)
+
+# Checks for typedefs, structures, and compiler characteristics.
+AC_C_CONST
+AC_C_INLINE
+AC_C_INDEXED_JUMPS
+AC_C_UNUSED
+AC_C_USED
+AC_C_NORETURN
+
+# Checks for header files.
+AC_CHECK_HEADERS(time.h sys/time.h)
+
+# Checks for library functions.
+AC_FUNC_VPRINTF
+AC_CHECK_FUNCS(clock time gettimeofday strtoul stpcpy)
+AC_CHECK_FUNCS(mmap sigprocmask) # assume they work OK for our purposes
+AC_CHECK_FUNCS(getopt_long_only)
+AC_CHECK_LIB(m, sinf, MATHLIB=-lm)
+AC_SUBST(MATHLIB)
+
+# OCaml stuff
+AC_ARG_VAR(MLFLAGS, [Flags to pass to ocamlc])
+
+# Check ocaml version
+AS_ECHO_N("checking ocaml version...")
+OCAMLV=`$OCAMLC -v | sed -n '1s/.*version \([[0-9]]*\.[[0-9]]*\).*/\1/p'`
+AS_ECHO(" $OCAMLV")
+TMPV=`echo $OCAMLV | \
+    sed -e 's/\./\.0000/' -e 's/\.0*\([[0-9]][[0-9]][[0-9]][[0-9]]\)/\1/'`
+if test $TMPV -ge 50000; then
+    AC_SUBST(LIBDIRS, 1)
+fi
+
+
+# PACKAGE OPTIONS
+
+# Option debug
+AC_ARG_ENABLE(debug,
+  AS_HELP_STRING([--enable-debug], [set up for debugging]),
+  if test "$enable_debug" = yes; then 
+    DEBUG=1
+    AC_DEFINE(DEBUG, 1, [Define to set up for debugging]) 
+    : ${MLFLAGS=-g}
+  fi)
+AC_SUBST(DEBUG)
+
+# Option dynlink
+AC_ARG_ENABLE(dynlink,
+  AS_HELP_STRING([--disable-dynlink], [do not use dynamic linking]))
+if test "$enable_dynlink" != no && test "$WINDOWS" != 1; then
+  DYNLINK=1
+  AC_DEFINE(DYNLINK, 1, [Define if dynamic linking enabled])
+  AC_SEARCH_LIBS(dlopen, dl)
+  AC_TEST_RDYNAMIC(DLFLAGS="-rdynamic")
+fi
+AC_SUBST(DYNLINK)
+AC_SUBST(DLFLAGS)
+
+SHL_CFLAGS="-fPIC"; SHL_LFLAGS="-shared"
+AC_SUBST(SHL_CFLAGS)
+AC_SUBST(SHL_LFLAGS)
+AC_SUBST(DLEXT, [.so])
+AC_DEFINE_UNQUOTED(DLEXT, "$DLEXT", [Extension for dynamic libraries])
+
+# Option ffi
+AC_ARG_ENABLE(ffi,
+  AS_HELP_STRING([--disable-ffi], [do not use FFI with dynlink]))
+AC_CHECK_HEADERS(ffi.h, HAVE_FFI_H=1)
+if test "$enable_ffi" != no && test "$DYNLINK" = 1 \
+    && test "$HAVE_FFI_H" = 1; then
+  AC_DEFINE(USE_FFI, 1, [Define if FFI enabled])
+  AC_SEARCH_LIBS(ffi_call, ffi)
+fi
+
+# Option gc
+GC_OBJ=gc.o; GC_LIB=
+AC_SUBST(GC_OBJ)
+AC_SUBST(GC_LIB)
+
+
+# Module list
+
+# Standard modules
+AC_SUBST(STDMODS, "Files Conv In Out Err Args Bit Timer \
+Strings Random Math MathL")
+
+AC_SUBST(STDMODS_B, "Files Conv In-b Out Err Args Bit Timer \
+Strings-b Random-b Math MathL")
+
+# Modules that contain runtime checks -- recompile with -b
+AC_SUBST(CHECKMODS, "In Random Strings")
+
+# Modules containing C code
+AC_SUBST(PRIMMODS, "Args Timer Files Conv Random")
+
+# All library modules
+AC_SUBST(ALLMODS, "$STDMODS")
+
+# The endgame
+AC_OUTPUT

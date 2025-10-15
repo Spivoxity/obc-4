@@ -1,0 +1,180 @@
+#
+# @configure_input@
+#
+# lib/Makefile.in
+# 
+# This file is part of the Oxford Oberon-2 compiler
+# Copyright (c) 2006--2016 J. M. Spivey
+# All rights reserved
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice,
+#    this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+#    this list of conditions and the following disclaimer in the documentation
+#    and/or other materials provided with the distribution.
+# 3. The name of the author may not be used to endorse or promote products
+#    derived from this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
+# IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+# OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+# IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+# SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS;
+# OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+# WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+# ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#
+
+# Config stuff
+prefix = @prefix@
+exec_prefix = @exec_prefix@
+srcdir = @srcdir@
+subdir = lib
+top_srcdir = @top_srcdir@
+LIBDIR = @libdir@/obc
+CC = @CC@
+AR = ar
+LD = @LD@
+RANLIB = @RANLIB@
+CFLAGS = @CFLAGS@
+RTFLAGS = @RTFLAGS@
+X_CFLAGS = @X_CFLAGS@
+PACKAGE_VERSION = @PACKAGE_VERSION@
+SHELL = /bin/sh
+TCLSH = @TCLSH@
+DEBUG = @DEBUG@
+VPATH = @srcdir@
+STDMODS = @STDMODS@
+STDMODS_B = @STDMODS_B@
+PRIMMODS = @PRIMMODS@
+CHECKMODS = @CHECKMODS@
+LIBS = @LIBS@
+XLIB = @XLIB@
+DYNLINK = @DYNLINK@
+DLEXT= @DLEXT@
+SHL_CFLAGS = @SHL_CFLAGS@
+SHL_LFLAGS = @SHL_LFLAGS@
+XYPLANE = @XYPLANE@
+# End
+
+ifdef DEBUG
+  # During development, recompile library on each compiler change
+  LIBDEP = ../compiler/obc1
+endif
+
+all:: _Builtin.k $(STDMODS:%=%.k) $(CHECKMODS:%=%-b.k) \
+	oblib.a primtab.o lscript lscript-b
+
+### Bytecode files
+
+OBC1 = ../compiler/obc1
+
+REVID := $(shell cat ../revid)
+
+Builtin.m: Builtin.m.in ../revid
+	sed -e 's/@VERSION@/$(PACKAGE_VERSION)/' -e 's/@REVID@/$(REVID)/' $< >$@
+
+_Builtin.k: Builtin.m ../revid
+	$(OBC1) -w -b -x $< >_Builtin.tmp
+	sed -e 's/Builtin\.\([^%]\)/\1/g' \
+	    -e 's/Builtin/_Builtin/' -e 's/Sys/SYSTEM./' _Builtin.tmp >$@
+
+_Builtin.k: $(LIBDEP)
+$(STDMODS:%=%.k) $(CHECKMODS:%=%-b.k): $(LIBDEP) _Builtin.k
+In.k Out.k Err.k In-b.k : Files.k
+In.k In-b.k : Conv.k
+
+%.k: %.m
+	$(OBC1) -O -g -x $< >$@
+
+%-b.k: %.m
+	$(OBC1) -O -g -x -b $< >$@
+
+
+### C and object code for primitives
+
+ALL_RTFLAGS = $(RTFLAGS) -Wall $(INCLUDE)
+INCLUDE = -I .. -I $(top_srcdir)/runtime -I ../runtime
+
+# Without dynamic linking, we make a single primitive table that
+# contains both the standard library and XYplane (if supported),
+# and a library archive that contains all modules, including XYplane.
+# All these will be linked into the standard obx.  A custom runtime
+# can contain only some of the modules, and can be independent of X.
+
+# With dynamic linking, we make separate collections of primitive
+# wrappers for the standard library and for XYplane.  (There is no
+# global table of primitives.)  The library archive contains the
+# standard modules, all of which will be dragged into the link of obx
+# by the wrappers; XYplane is a separate shared library.
+
+PRIMDEF := $(STDMODS)
+LIBRARY := $(PRIMMODS)
+CSRC = Builtin $(PRIMMODS)
+
+oblib.a: Builtin.o $(LIBRARY:%=%.o)
+	ar cr $@ $^; $(RANLIB) $@
+
+$(CSRC:%=%.c): %.c: %.m
+	sed -e '1,/^--CODE--/d' $< >$@
+
+XYPLANE_C = XYplane.c XYstubs.c
+
+XYplane$(DLEXT): $(XYPLANE_C)
+	$(CC) $(ALL_RTFLAGS) $(X_CFLAGS) $(SHL_CFLAGS) \
+		$(SHL_LFLAGS) $(XYPLANE_C) $(LIBS) $(XLIB) -o $@
+
+%$(DLEXT): %.c
+	$(CC) $(ALL_RTFLAGS) $(SHL_CFLAGS) $(SHL_LFLAGS) $< $(LIBS) -o $@
+
+%.o: %.c
+	$(CC) $(ALL_RTFLAGS) -c $< -o $@
+
+$(STDLIB:%=%.o) primtab.o: \
+	../config.h $(top_srcdir)/runtime/obx.h \
+	$(top_srcdir)/runtime/obcommon.h
+
+primtab.o XYstubs.o: $(top_srcdir)/runtime/primtab.h
+
+primtab.c: _Builtin.k $(PRIMDEF:%=%.k)
+	$(TCLSH) $(srcdir)/makestubs.tcl $^ >$@
+
+XYstubs.c: XYplane.k
+	$(TCLSH) $(srcdir)/makestubs.tcl $^ >$@
+
+
+### Library scripts
+
+lscript: ../config.status
+	for m in _Builtin $(STDMODS); do echo $$m.k; done >$@
+
+lscript-b : ../config.status
+	for m in _Builtin $(STDMODS_B); do echo $$m.k; done >$@
+
+
+## Cleanup
+
+# clean: remove all object files
+clean:
+	rm -f *.o *.k *.k0 *.so *.dylib *.tmp
+
+quiteclean: clean
+	rm -f lscript* Builtin.m Builtin.c XYstubs.c
+	rm -f $(PRIMMODS:%=%.c) primtab.c
+
+# distclean: also remove all non-distributed files
+realclean distclean: quiteclean
+	rm -f Makefile 
+
+
+.DELETE_ON_ERROR:
+
+## Configuration
+
+Makefile: $(srcdir)/Makefile.in ../config.status
+	cd .. && ./config.status $(subdir)/$@

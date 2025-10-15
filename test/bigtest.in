@@ -1,0 +1,57 @@
+#!/bin/sh
+
+# @configure_input@
+
+#
+# Oxford Oberon-2 compiler
+# test/bigtest.in
+# Copyright (C) J. M. Spivey 1995, 1998
+#
+
+# Config stuff
+srcdir=@srcdir@
+top_srcdir=@top_srcdir@
+WINDOWS=@WINDOWS@
+EXEEXT=@EXEEXT@
+GC_LIB=@GC_LIB@
+# End of config
+
+compiler="../compiler/obc1 -I ../lib -O"
+browser="../compiler/obb1 -I ../lib -I $top_srcdir/lib"
+OBC_LIB=../lib
+export OBC_LIB
+
+# Under MSYS/MinGW, the "sed -n p" converts CR/LF to LF in test output
+if [ "$WINDOWS" = 1 ]; then
+    fixup=dos2unix
+    fixexp='sed -e s/\([0-9]\)E\([+-]\)\([0-9][0-9]\)$/\1E\20\3/'
+else
+    fixup=cat
+    fixexp=cat
+fi
+
+echo Library
+../runtime/oblink -nostdlib -L ../lib `sed "s:^:../lib/:" ../lib/lscript`
+
+echo Planner
+rm -f Planner.k planner
+$compiler -pl $srcdir/Planner.m >Planner.k \
+    && ../runtime/oblink -pl -L ../lib Planner.k -o planner \
+    && ../obprof -g -o Plan.pro -l ./planner <$srcdir/Planner.in >Plan.out \
+    && ($fixup <Plan.out | diff $srcdir/Planner.out -; \
+	sed -f $srcdir/stamp.sed Planner.k >Plan.code; \
+        $fixup <Plan.code | diff $srcdir/Planner.code -; \
+	$fixup <Plan.pro | diff $srcdir/Planner.pro -; \
+	../obx ../oblist $srcdir/Planner.m >Plan.dmp; \
+	$fixup <Plan.dmp | diff $srcdir/Planner.dmp -)
+
+echo Fib
+($compiler $srcdir/FibFun.m >FibFun.k \
+    && $compiler $srcdir/FibMain.m >FibMain.k \
+    && ../runtime/oblink -i `cd ..; pwd`/obx \
+	-L ../lib FibFun.k FibMain.k -o fib \
+    && chmod +x fib \
+    && ./fib | $fixup | cmp $srcdir/Fib.out -)
+
+echo Browser
+($browser Files | $fixup| diff $srcdir/File.out -)

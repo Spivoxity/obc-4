@@ -1,0 +1,82 @@
+MODULE tFGH;
+
+(*<<
+17
+>>*)
+
+IMPORT Out;
+
+PROCEDURE f(): INTEGER;
+
+  VAR x: INTEGER;
+
+  PROCEDURE g;
+    PROCEDURE h(i: INTEGER); BEGIN x := i END h;
+  BEGIN h(17) END g;
+
+BEGIN
+  g;
+  RETURN x
+END f;
+
+BEGIN
+  Out.Int(f(), 0); Out.Ln
+END tFGH.
+
+(*[[
+!! (SYMFILE #tFGH STAMP #tFGH.%main 1 #tFGH.m)
+!! (CHKSUM STAMP)
+!! 
+MODULE tFGH STAMP 0
+IMPORT Out STAMP
+ENDHDR
+
+PROC tFGH.%2.h 4 2 0
+SAVELINK
+!     PROCEDURE h(i: INTEGER); BEGIN x := i END h;
+LDLW 12
+LDLW -4
+LDNW -4
+STNW -4
+RETURN
+END
+
+PROC tFGH.%1.g 4 2 0
+SAVELINK
+!   PROCEDURE g;
+!   BEGIN h(17) END g;
+CONST 17
+LOCAL 0
+STATLINK
+GLOBAL tFGH.%2.h
+CALL 1
+RETURN
+END
+
+PROC tFGH.f 4 1 0
+! PROCEDURE f(): INTEGER;
+!   g;
+LOCAL 0
+STATLINK
+GLOBAL tFGH.%1.g
+CALL 0
+!   RETURN x
+LDLW -4
+RETURN
+END
+
+PROC tFGH.%main 0 3 0
+!   Out.Int(f(), 0); Out.Ln
+CONST 0
+GLOBAL tFGH.f
+CALLW 0
+GLOBAL Out.Int
+CALL 2
+GLOBAL Out.Ln
+CALL 0
+RETURN
+END
+
+! End of file
+]]*)
+

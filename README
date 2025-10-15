@@ -1,0 +1,33 @@
+OXFORD OBERON-2 COMPILER Version 4
+
+This new version implements the same source language as version 3, but
+includes a new implementation of the Keiko abstract machine that is
+better suited to 64-bit hosts.  Previous versions relied on the
+allocating all storage for the virtual machine in the bottom part of
+the address space, so that the real addresses of objects could be
+stored in the 32 bits that Keiko allocates to a pointer.  Now the
+virtual machine will allocate a big block of storage on startup, and
+pointers in Keiko are relative to the base address of the big block.
+This removes the need to use the mmap flag MAP_32BITS that was
+supported on amd64 but not on arm64, or to find equivalents in other
+operating systems.
+
+At present, only a bytecode interpreter is provided, but I hope to add
+JIT implementations in future: in order of priority I would tackle
+amd64, arm32, arm64 and i386.  The Oberon debugger is also not
+supported initially but should be unproblematic to add later.
+
+I have the resources to support the new version of OBC only on linux
+hosts, and not on Windows or Mac OS as in the past.  If anything,
+porting to other operating systems should be easier now that the
+interface with the memory system is simpler, but I will have to leave
+that for others to investigate.
+
+Various obsolete features of the implementation have disappeared in
+this revision, including the ability to use x87 floating point
+instructions in the JIT (From now on, only SSE will be supported on
+Intel architectures), and provision for using the Boehm garbage
+collector in place of the built in Oberon-specific collector.
+I won't either be able to test compiling the runtime system with C
+compilers other than gcc, though the config tests for doing so will
+remain in place.
