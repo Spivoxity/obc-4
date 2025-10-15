@@ -154,11 +154,11 @@ inst STIF 0 S3      { sti($1.f, $2.a, $3.i, float); } {= INDEXW, STOREF }
 # Loads and stores for doubles
 inst LOADD 0 M.dp   { getdbl($1) }              { deref(MEMQ, FLO, 2, 0); }
 inst STORED 0 S2dp  { putdbl($2, $1.d); }       { store(MEMQ, 2, 0); }
-inst LDKD {1 2} V.d { getdbl(&const($a)) }      { konst(KONQ, FLO, arg1, 2); }
+inst LDKD {1 2} V.d { getdbl((value *) &const($a)) } { konst(KONQ, FLO, arg1, 2); }
 
 inst LOADQ 0 M.qp   { getlong($1) }             { loadq(); }
 inst STOREQ 0 S2qp  { putlong($2, $1); }        { store(MEMQ, 2, 0); }
-inst LDKQ {1 2} V.q { getlong(&const($a)) }     { konst(KONQ, INT, arg1, 2); }
+inst LDKQ {1 2} V.q { getlong((value *) &const($a)) } { konst(KONQ, INT, arg1, 2); }
     
 equiv LDND 1        { ADJUST $a, LOADD }
 equiv STND 1        { ADJUST $a, STORED }
